@@ -938,7 +938,7 @@ export function useInvitePerson() {
 }
 
 // ── Importing a company's customers, suppliers and riders from a sheet ──────────────────────────────────────
-export type ImportKind = "customers" | "suppliers" | "riders";
+export type ImportKind = "customers" | "suppliers" | "riders" | "products";
 
 export interface ImportResult {
   kind: ImportKind;
@@ -1003,6 +1003,8 @@ export interface OpeningStockOptions {
   cylinderStock: boolean;
   /** Active products the company has at all, with or without stock. */
   activeProducts: number;
+  /** The opening stock standing now, per product, and whether it can still be replaced. */
+  current: { productId: string; product: string; unit: "KG" | "LITER" | "UNIT"; category: string; main: number; cylinders: number; unitCost: string | null; correctable: boolean; why: string | null }[];
   /** Opening stock already recorded at this station, newest first. */
   recorded: { id: string; product: string; unit: "KG" | "LITER" | "UNIT"; location: "MAIN" | "CYLINDERS"; quantity: string; unitCost: string | null; note: string | null; recordedBy: string | null; recordedAt: string }[];
   /** Products with no stock history at the station yet. */
@@ -1022,6 +1024,15 @@ export function useRecordOpeningStock() {
   return useMutation({
     mutationFn: ({ companyId, ...body }: { companyId: string; stationId: string; reason: string; note?: string; lines: { productId: string; quantity: string; unitCost?: string; cylinderQuantity?: string }[] }) =>
       apiRequest<unknown[]>("POST", `/control/companies/${companyId}/opening-stock`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
+  });
+}
+
+export function useCorrectOpeningStock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ companyId, ...body }: { companyId: string; stationId: string; productId: string; quantity: string; cylinderQuantity?: string; unitCost?: string; reason: string }) =>
+      apiRequest<unknown[]>("POST", `/control/companies/${companyId}/opening-stock/correct`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
   });
 }

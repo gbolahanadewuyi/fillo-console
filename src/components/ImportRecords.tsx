@@ -16,10 +16,11 @@ const KINDS: { value: ImportKind; label: string; needs: string }[] = [
   { value: "customers", label: "Customers", needs: "a phone number for each (a name is optional)" },
   { value: "suppliers", label: "Suppliers", needs: "a name for each" },
   { value: "riders", label: "Riders", needs: "a name and a phone number for each" },
+  { value: "products", label: "Products", needs: "a name, category, unit, cost price and selling price for each" },
 ];
 
 /**
- * Customers, suppliers or riders from the sheet a client filled in, in three steps: choose the file (the template, as Excel or CSV), see exactly what
+ * Customers, suppliers, riders or products from the sheet a client filled in, in three steps: choose the file (the template, as Excel or CSV), see exactly what
  * would happen (nothing is written yet), then import with a reason. The API reads the file, so the format is the same here as in the customer app.
  * Rows that are wrong or already exist are listed with why, never half created.
  */
@@ -82,7 +83,7 @@ export function ImportRecords({ companyId }: { companyId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Import from a sheet</CardTitle>
-        <CardDescription>Customers, suppliers or riders from the template, as Excel or CSV. You see what will happen before anything is added.</CardDescription>
+        <CardDescription>Customers, suppliers, riders or products from the template, as Excel or CSV. You see what will happen before anything is added.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">

@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ErrorReference } from "@/components/ErrorReference";
 import { QueryError } from "@/components/QueryError";
-import { useControlStations, useOpeningStockOptions, useRecordOpeningStock } from "@/hooks/useControlApi";
+import { useControlStations, useCorrectOpeningStock, useOpeningStockOptions, useRecordOpeningStock, type OpeningStockOptions } from "@/hooks/useControlApi";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { can } from "@/lib/permissions";
@@ -15,6 +16,95 @@ import { can } from "@/lib/permissions";
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 const COST = /^\d{1,12}(\.\d{1,2})?$/;
 const UNIT = { KG: "kg", LITER: "litres", UNIT: "units" } as const;
+
+type Current = OpeningStockOptions["current"][number];
+
+/** Replace what was entered for one product: the figures it should have been, and why. The record keeps the original and what replaced it. */
+function CorrectDialog({ companyId, stationId, cylinderStock, row, onClose }: { companyId: string; stationId: string; cylinderStock: boolean; row: Current | null; onClose: () => void }) {
+  const { toast } = useToast();
+  const correct = useCorrectOpeningStock();
+  const [main, setMain] = useState("");
+  const [cyl, setCyl] = useState("");
+  const [cost, setCost] = useState("");
+  const [reason, setReason] = useState("");
+  const [failure, setFailure] = useState<unknown>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  if (row && shown !== row.productId) {
+    setShown(row.productId);
+    setMain(String(row.main));
+    setCyl(row.cylinders ? String(row.cylinders) : "");
+    setCost(row.unitCost ? String(Number(row.unitCost)) : "");
+    setReason("");
+    setFailure(null);
+  }
+  if (!row) return null;
+  const showCyl = cylinderStock && row.category === "LPG";
+  const mainOk = /^\d{1,9}(\.\d{1,3})?$/.test(main.trim());
+  const cylOk = !showCyl || cyl.trim() === "" || (QUANTITY.test(cyl.trim()) && Number(cyl) > 0);
+  const costOk = cost.trim() === "" || COST.test(cost.trim());
+  const valid = mainOk && cylOk && costOk && reason.trim().length >= 5;
+
+  async function save() {
+    setFailure(null);
+    try {
+      await correct.mutateAsync({
+        companyId,
+        stationId,
+        productId: row!.productId,
+        quantity: main.trim(),
+        ...(showCyl && cyl.trim() ? { cylinderQuantity: cyl.trim() } : {}),
+        ...(cost.trim() ? { unitCost: cost.trim() } : {}),
+        reason: reason.trim(),
+      });
+      toast({ title: `Opening stock for ${row!.product} corrected` });
+      setShown(null);
+      onClose();
+    } catch (e) {
+      setFailure(e instanceof Error ? e : new Error("It could not be corrected."));
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) { setShown(null); onClose(); } }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Correct opening stock: {row.product}</DialogTitle>
+          <DialogDescription>Enter what it should have been. The original entry stays on the record, marked as replaced.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="fix-main">{showCyl ? "Main stock" : "Quantity"} ({UNIT[row.unit]})</Label>
+            <Input id="fix-main" inputMode="decimal" value={main} onChange={(e) => setMain(e.target.value)} />
+          </div>
+          {showCyl && (
+            <div className="space-y-2">
+              <Label htmlFor="fix-cyl">On cylinders ({UNIT[row.unit]})</Label>
+              <Input id="fix-cyl" inputMode="decimal" value={cyl} onChange={(e) => setCyl(e.target.value)} />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="fix-cost">Cost each (₦)</Label>
+            <Input id="fix-cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Leave empty for the product's cost price" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="fix-reason">Reason</Label>
+            <Input id="fix-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Typed the wrong figure" />
+          </div>
+          {!!failure && (
+            <div role="alert" className="text-sm text-destructive">
+              {(failure as Error).message}
+              <ErrorReference error={failure} />
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { setShown(null); onClose(); }}>Cancel</Button>
+          <Button disabled={!valid || correct.isPending} onClick={() => void save()}>{correct.isPending ? "Saving…" : "Replace opening stock"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 /**
  * What a company holds on the day it starts: one figure per product at a station, written as "Opening balance" through the same code the company's own
@@ -35,6 +125,7 @@ export function OpeningStock({ companyId }: { companyId: string }) {
   const [cost, setCost] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<unknown>(null);
+  const [fixing, setFixing] = useState<Current | null>(null);
 
   const products = options?.products ?? [];
   const entered = products.filter((p) => (main[p.id] ?? "").trim() !== "");
@@ -73,8 +164,11 @@ export function OpeningStock({ companyId }: { companyId: string }) {
       <CardHeader>
         <CardTitle>Opening stock</CardTitle>
         <CardDescription>
-          What the station holds today and what each unit cost. Leave the cost empty to use the product's cost price. A product can be entered once; after that, a stock count corrects it.
+          What the station holds today and what each unit cost. Leave the cost empty to use the product's cost price. A product can be entered once.
         </CardDescription>
+        <p className="mt-2 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+          Check the figures before you record them. A wrong entry can be replaced with Correct (below), but only until that product has a sale, a purchase, a stock count or a cylinder move, and while its month is open. After that, a stock count fixes the quantity and an accountant's journal fixes the cost.
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
@@ -150,9 +244,40 @@ export function OpeningStock({ companyId }: { companyId: string }) {
             {editable && <Button disabled={!valid || record.isPending} onClick={() => void save()}>{record.isPending ? "Saving…" : "Record opening stock"}</Button>}
           </>
         )}
+        {options && options.current.length > 0 && (
+          <div className="space-y-2 border-t pt-4">
+            <h3 className="text-sm font-medium">Opening stock now at {options.station.name}</h3>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead className="text-right">{options.cylinderStock ? "Main stock" : "Quantity"}</TableHead>
+                  {options.cylinderStock && <TableHead className="text-right">On cylinders</TableHead>}
+                  <TableHead className="text-right">Cost each (₦)</TableHead>
+                  <TableHead className="w-40" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {options.current.map((c) => (
+                  <TableRow key={c.productId}>
+                    <TableCell className="font-medium">{c.product}</TableCell>
+                    <TableCell className="text-right">{c.main.toLocaleString("en-NG", { maximumFractionDigits: 3 })} {UNIT[c.unit]}</TableCell>
+                    {options.cylinderStock && <TableCell className="text-right">{c.category === "LPG" ? `${c.cylinders.toLocaleString("en-NG", { maximumFractionDigits: 3 })} ${UNIT[c.unit]}` : ""}</TableCell>}
+                    <TableCell className="text-right">{c.unitCost === null ? "—" : Number(c.unitCost).toLocaleString("en-NG", { maximumFractionDigits: 2 })}</TableCell>
+                    <TableCell className="text-right">
+                      {editable && c.correctable && <Button variant="outline" size="sm" onClick={() => setFixing(c)}>Correct</Button>}
+                      {!c.correctable && c.why && <span className="text-xs text-muted-foreground">{c.why}</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <CorrectDialog companyId={companyId} stationId={stationId} cylinderStock={options.cylinderStock} row={fixing} onClose={() => setFixing(null)} />
+          </div>
+        )}
         {options && options.recorded.length > 0 && (
           <div className="space-y-2 border-t pt-4">
-            <h3 className="text-sm font-medium">Opening stock recorded at {options.station.name}</h3>
+            <h3 className="text-sm font-medium">History at {options.station.name}</h3>
             <Table>
               <TableHeader>
                 <TableRow>
