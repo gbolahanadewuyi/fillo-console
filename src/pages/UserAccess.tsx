@@ -56,9 +56,9 @@ export default function UserAccess() {
   const { user, signIn, invite } = data;
   const isStaffAccount = data.findings.some((f) => f.code === "platform_account");
 
-  // Suspending a person says why. Revoking an invitation asks "are you sure" (a revoked owner invitation cannot be sent again). The rest is routine and just happens.
+  // Suspending a person says why. Resending or revoking an invitation, and emailing someone a reset link, ask "are you sure" (an email cannot be taken back). The rest is routine and just happens.
   const needsReason = (p: Pending) => p.kind === "user" && (p.action === "suspend" || p.action === "remove");
-  const needsSure = (p: Pending) => p.kind === "invite" && p.action === "revoke";
+  const needsSure = (p: Pending) => p.kind === "invite" || (p.kind === "user" && p.action === "send-reset");
 
   function start(p: Pending) {
     if (needsReason(p) || needsSure(p)) setPending(p);

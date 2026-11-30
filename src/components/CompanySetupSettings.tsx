@@ -173,6 +173,26 @@ function TradingHours({ companyId, value }: { companyId: string; value: Business
   );
 }
 
+/** Whether the company keeps part of its LPG on prefilled delivery cylinders. Off unless the firm works that way; it changes how deliveries take stock. */
+function DeliveryCylinders({ companyId, value }: { companyId: string; value: boolean }) {
+  const save = useSetCompanySetting();
+  const [on, setOn] = useState(value);
+  useEffect(() => setOn(value), [value]);
+  return (
+    <Section
+      title="Delivery cylinders"
+      description="For firms that fill cylinders from the main stock and load them on the delivery truck. Deliveries then take gas from the cylinders first, and main stock covers the rest."
+      valid={on !== value}
+      onSave={() => save.mutateAsync({ id: companyId, key: "inventory.cylinder_stock", value: on })}
+    >
+      <div className="flex items-center gap-3">
+        <Switch id="cylinder-stock" checked={on} onCheckedChange={setOn} aria-label="Use delivery cylinders" />
+        <Label htmlFor="cylinder-stock">{on ? "On" : "Off"}</Label>
+      </div>
+    </Section>
+  );
+}
+
 /** The things a new company needs set before it opens, entered by Fillo staff from the console instead of by the owner. */
 export function CompanySetupSettings({ companyId }: { companyId: string }) {
   const { data } = useCompanySettings(companyId);
@@ -182,6 +202,7 @@ export function CompanySetupSettings({ companyId }: { companyId: string }) {
       <PaymentAccount companyId={companyId} value={(data["payment.bank_details"] as Bank | undefined) ?? { bankName: "", accountName: "", accountNumber: "" }} />
       <ExpenseLimit companyId={companyId} value={(data["expense.default_approval_limit"] as string | null) ?? null} />
       <ExpenseCategories companyId={companyId} value={(data["expense.categories"] as string[]) ?? []} />
+      <DeliveryCylinders companyId={companyId} value={data["inventory.cylinder_stock"] === true} />
       <TradingHours companyId={companyId} value={(data["business.hours"] as BusinessHours | undefined) ?? { open: "08:00", close: "18:00" }} />
     </div>
   );

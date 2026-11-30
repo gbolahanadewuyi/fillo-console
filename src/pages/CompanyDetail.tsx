@@ -32,12 +32,13 @@ import { AddressPanel } from "@/components/AddressPanel";
 import { OrderEditingOverride } from "@/components/OrderEditingOverride";
 import { CompanySetupSettings } from "@/components/CompanySetupSettings";
 import { ImportRecords } from "@/components/ImportRecords";
+import { OpeningStock } from "@/components/OpeningStock";
 import { QueryError } from "@/components/QueryError";
 import { useAuth } from "@/contexts/AuthContext";
 import { can } from "@/lib/permissions";
 
 /** The tab is kept in the address, so a link can open a company straight on its cases or invitations. */
-const TABS = ["overview", "stations", "users", "import", "integrations", "subscription", "cases", "branding", "activity"];
+const TABS = ["overview", "stations", "users", "import", "stock", "integrations", "subscription", "cases", "branding", "activity"];
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -308,6 +309,7 @@ export default function CompanyDetail() {
           <TabsTrigger value="stations">Stations</TabsTrigger>
           <TabsTrigger value="users">People</TabsTrigger>
           <TabsTrigger value="import">Import</TabsTrigger>
+          <TabsTrigger value="stock">Opening stock</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="subscription">Billing</TabsTrigger>
           <TabsTrigger value="cases">Cases</TabsTrigger>
@@ -503,6 +505,10 @@ export default function CompanyDetail() {
 
         <TabsContent value="import">
           <ImportRecords companyId={id!} />
+        </TabsContent>
+
+        <TabsContent value="stock">
+          <OpeningStock companyId={id!} />
         </TabsContent>
 
         <TabsContent value="integrations">

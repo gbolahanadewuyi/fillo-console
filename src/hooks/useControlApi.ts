@@ -994,3 +994,30 @@ export function useUpdateOwner() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
   });
 }
+
+// ── Opening stock, entered for a company at onboarding ───────────────────────────────────────────────────────
+export interface OpeningStockOptions {
+  mode: string;
+  station: { id: string; name: string };
+  /** The company uses delivery cylinders, so gas can be entered on them too. */
+  cylinderStock: boolean;
+  /** Products with no stock history at the station yet. */
+  products: { id: string; name: string; category: string; unit: "KG" | "LITER" | "UNIT"; purchasePrice: string }[];
+}
+
+export function useOpeningStockOptions(companyId: string, stationId: string) {
+  return useQuery({
+    queryKey: ["control", "opening-stock", companyId, stationId],
+    enabled: !!stationId,
+    queryFn: () => apiRequest<OpeningStockOptions>("GET", `/control/companies/${companyId}/opening-stock?stationId=${encodeURIComponent(stationId)}`),
+  });
+}
+
+export function useRecordOpeningStock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ companyId, ...body }: { companyId: string; stationId: string; reason: string; note?: string; lines: { productId: string; quantity: string; unitCost?: string; cylinderQuantity?: string }[] }) =>
+      apiRequest<unknown[]>("POST", `/control/companies/${companyId}/opening-stock`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
+  });
+}

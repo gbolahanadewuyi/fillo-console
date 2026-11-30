@@ -63,6 +63,16 @@ describe("UserAccess", () => {
     expect(screen.queryByLabelText(/reason/i)).toBeNull();
   });
 
+  it("sending a reset email asks first, and nothing is sent until it is confirmed", async () => {
+    mockAccess();
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Send reset email" }));
+    expect(await screen.findByText(/A password reset link goes to ada@gas.test/)).toBeInTheDocument();
+    expect(apiRequest.mock.calls.some(([m]) => m === "POST")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Send email" }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("POST", "/control/users/u1/send-reset", {}));
+  });
+
   it("a refused action says why, in a message", async () => {
     mockAccess({ locked: true, findings: [locked] });
     apiRequest.mockImplementation((method: string) => (method === "GET" ? Promise.resolve(access({ locked: true, findings: [locked] })) : Promise.reject(new ApiError(409, "This person has no login to unlock"))));
@@ -120,6 +130,8 @@ describe("UserAccess", () => {
     });
     show();
     fireEvent.click((await screen.findAllByRole("button", { name: "Resend invitation" }))[0]!);
+    expect(apiRequest.mock.calls.some(([m]) => m === "POST")).toBe(false); // asks first
+    fireEvent.click(await screen.findByRole("button", { name: "Resend" }));
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("POST", "/control/invites/i1/resend", {}));
     expect(screen.queryByRole("button", { name: "Send reset email" })).not.toBeInTheDocument();
   });
