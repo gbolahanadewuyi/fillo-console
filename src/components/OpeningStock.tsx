@@ -90,7 +90,15 @@ export function OpeningStock({ companyId }: { companyId: string }) {
         </div>
 
         {error && <QueryError error={error} onRetry={() => void refetch()} what="the products for this station" />}
-        {options && products.length === 0 && <p className="text-sm text-muted-foreground">Every active product at this station already has stock history.</p>}
+        {options && products.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {options.activeProducts === 0
+              ? "This company has no products yet. Add its products first (Products in the app, opened as support), then enter their opening stock here."
+              : options.recorded.length > 0
+                ? "Nothing left to enter: every other active product at this station already has stock history. What was recorded is listed below."
+                : "Every active product at this station already has stock history, so none can be given opening stock. A stock count corrects a figure."}
+          </p>
+        )}
         {options && products.length > 0 && (
           <>
             <Table>
@@ -141,6 +149,37 @@ export function OpeningStock({ companyId }: { companyId: string }) {
             )}
             {editable && <Button disabled={!valid || record.isPending} onClick={() => void save()}>{record.isPending ? "Saving…" : "Record opening stock"}</Button>}
           </>
+        )}
+        {options && options.recorded.length > 0 && (
+          <div className="space-y-2 border-t pt-4">
+            <h3 className="text-sm font-medium">Opening stock recorded at {options.station.name}</h3>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Held in</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead className="text-right">Cost each (₦)</TableHead>
+                  <TableHead>Recorded by</TableHead>
+                  <TableHead>When</TableHead>
+                  <TableHead>Reason</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {options.recorded.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="font-medium">{r.product}</TableCell>
+                    <TableCell>{r.location === "CYLINDERS" ? "Delivery cylinders" : "Main stock"}</TableCell>
+                    <TableCell className="text-right">{Number(r.quantity).toLocaleString("en-NG", { maximumFractionDigits: 3 })} {UNIT[r.unit]}</TableCell>
+                    <TableCell className="text-right">{r.unitCost === null ? "—" : Number(r.unitCost).toLocaleString("en-NG", { maximumFractionDigits: 2 })}</TableCell>
+                    <TableCell>{r.recordedBy ?? "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{new Date(r.recordedAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })}</TableCell>
+                    <TableCell className="text-muted-foreground">{r.note ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>

@@ -1001,6 +1001,10 @@ export interface OpeningStockOptions {
   station: { id: string; name: string };
   /** The company uses delivery cylinders, so gas can be entered on them too. */
   cylinderStock: boolean;
+  /** Active products the company has at all, with or without stock. */
+  activeProducts: number;
+  /** Opening stock already recorded at this station, newest first. */
+  recorded: { id: string; product: string; unit: "KG" | "LITER" | "UNIT"; location: "MAIN" | "CYLINDERS"; quantity: string; unitCost: string | null; note: string | null; recordedBy: string | null; recordedAt: string }[];
   /** Products with no stock history at the station yet. */
   products: { id: string; name: string; category: string; unit: "KG" | "LITER" | "UNIT"; purchasePrice: string }[];
 }

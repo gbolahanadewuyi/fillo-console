@@ -14,6 +14,8 @@ const options = (cylinderStock: boolean) => ({
   mode: "RETAIL",
   station: { id: "s1", name: "Wuse II" },
   cylinderStock,
+  activeProducts: 2,
+  recorded: [],
   products: [
     { id: "gas", name: "Cooking gas", category: "LPG", unit: "KG", purchasePrice: "1000.00" },
     { id: "hose", name: "Hose", category: "RETAIL", unit: "UNIT", purchasePrice: "500.00" },
@@ -62,6 +64,46 @@ describe("OpeningStock", () => {
     setup(false);
     await screen.findByLabelText("Cooking gas quantity");
     expect(screen.queryByLabelText("Cooking gas on cylinders")).toBeNull();
+  });
+
+  it("lists what was already recorded, with who and why, instead of an empty page", async () => {
+    apiRequest.mockImplementation((method: string, path: string) => {
+      if (method === "GET" && path.startsWith("/control/stations")) return Promise.resolve({ data: [{ id: "s1", name: "Main Station" }], total: 1, page: 1, pageSize: 50 });
+      return Promise.resolve({
+        mode: "RETAIL",
+        station: { id: "s1", name: "Main Station" },
+        cylinderStock: true,
+        activeProducts: 1,
+        products: [],
+        recorded: [
+          { id: "m1", product: "LPG", unit: "KG", location: "MAIN", quantity: "3277.300", unitCost: "850.0000", note: "Opening stock entered by Fillo: Onboarding", recordedBy: "Fillo Owner", recordedAt: "2026-11-30T20:00:00.000Z" },
+          { id: "m2", product: "LPG", unit: "KG", location: "CYLINDERS", quantity: "82.000", unitCost: "850.0000", note: null, recordedBy: "Fillo Owner", recordedAt: "2026-11-30T20:00:00.000Z" },
+        ],
+      });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <OpeningStock companyId="c1" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Opening stock recorded at Main Station")).toBeInTheDocument();
+    expect(screen.getByText("Delivery cylinders")).toBeInTheDocument();
+    expect(screen.getAllByText("Fillo Owner")).toHaveLength(2);
+    expect(screen.getByText(/Onboarding/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing left to enter/)).toBeInTheDocument();
+  });
+
+  it("says so when the company has no products yet, instead of claiming they all have stock", async () => {
+    apiRequest.mockImplementation((method: string, path: string) => {
+      if (method === "GET" && path.startsWith("/control/stations")) return Promise.resolve({ data: [{ id: "s1", name: "Main Station" }], total: 1, page: 1, pageSize: 50 });
+      return Promise.resolve({ mode: "RETAIL", station: { id: "s1", name: "Main Station" }, cylinderStock: false, activeProducts: 0, recorded: [], products: [] });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <OpeningStock companyId="c1" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/has no products yet/)).toBeInTheDocument();
   });
 
   it("refuses a quantity that is not a number", async () => {
