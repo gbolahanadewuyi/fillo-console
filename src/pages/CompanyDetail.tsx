@@ -37,6 +37,7 @@ import { OpeningStock } from "@/components/OpeningStock";
 import { QueryError } from "@/components/QueryError";
 import { useAuth } from "@/contexts/AuthContext";
 import { can } from "@/lib/permissions";
+import { duration, lagos } from "@/lib/format";
 
 /** The tab is kept in the address, so a link can open a company straight on its cases or invitations. */
 const TABS = ["overview", "stations", "users", "import", "stock", "integrations", "subscription", "cases", "branding", "activity"];
@@ -434,6 +435,8 @@ export default function CompanyDetail() {
                     <TableHead>Email</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Last signed in</TableHead>
+                    <TableHead>In the app today</TableHead>
                     {can(user?.platformRole, "company.override") && <TableHead className="w-[1%]"><span className="sr-only">Edit</span></TableHead>}
                   </TableRow>
                 </TableHeader>
@@ -446,6 +449,8 @@ export default function CompanyDetail() {
                       <TableCell>
                         <StatusBadge status={u.status} />
                       </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{u.lastLoginAt ? lagos(u.lastLoginAt) : "Never"}</TableCell>
+                      <TableCell className="text-sm">{duration(u.secondsToday)}</TableCell>
                       {can(user?.platformRole, "company.override") && (
                         <TableCell>{u.isOwner && <Button size="sm" variant="outline" onClick={() => setEditingOwner(u)} aria-label={`Edit owner ${u.name}`}>Edit owner</Button>}</TableCell>
                       )}
@@ -453,7 +458,7 @@ export default function CompanyDetail() {
                   ))}
                   {(users?.data?.length ?? 0) === 0 && (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground py-6">
                         No users.
                       </TableCell>
                     </TableRow>

@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/StatusBadge";
 import { InvitesPanel } from "@/components/InvitesPanel";
 import { usePageSize } from "@/lib/page-size";
+import { duration, lagos } from "@/lib/format";
 
 const COLUMNS: Column<ControlUser>[] = [
   {
@@ -35,6 +36,8 @@ const COLUMNS: Column<ControlUser>[] = [
   { key: "station", header: "Station", secondary: true, className: "text-sm", cell: (u) => u.stationName ?? "—" },
   { key: "role", header: "Role", secondary: true, className: "text-sm", cell: (u) => u.roleName },
   { key: "status", header: "Status", cell: (u) => <StatusBadge status={u.status} /> },
+  { key: "lastLogin", header: "Last signed in", secondary: true, className: "text-sm text-muted-foreground", cell: (u) => (u.lastLoginAt ? lagos(u.lastLoginAt) : "Never") },
+  { key: "today", header: "In the app today", secondary: true, className: "text-sm", cell: (u) => duration(u.secondsToday) },
   { key: "created", header: "Created", sortKey: "createdAt", secondary: true, className: "text-sm text-muted-foreground", cell: (u) => new Date(u.createdAt).toLocaleDateString() },
 ];
 

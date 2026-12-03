@@ -38,6 +38,20 @@ beforeEach(() => {
   where.current = "";
 });
 
+describe("last sign-in and time in the app", () => {
+  const person = { id: "u1", name: "Ada Attendant", email: "ada@gas.test", companyId: "c1", companyName: "Real Gas Ltd", roleName: "Cashier", status: "active", createdAt: "2026-01-01T00:00:00Z" };
+  it("the Users list shows when each person last signed in and how long they were in the app today", async () => {
+    apiRequest.mockResolvedValue(page([
+      { ...person, lastLoginAt: "2026-12-02T08:00:00Z", secondsToday: 2 * 3600 + 5 * 60 },
+      { ...person, id: "u2", name: "Bayo New", email: "bayo@gas.test", lastLoginAt: null, secondsToday: 0 },
+    ]));
+    show("/users", [["/users", <Users />]]);
+    await screen.findByText("Ada Attendant");
+    expect(screen.getAllByText("2h 5m").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Never").length).toBeGreaterThan(0);
+  });
+});
+
 describe("list state lives in the address", () => {
   it("a shared link opens the same view: page, sort and filters reach the API", async () => {
     apiRequest.mockResolvedValue(page([company]));

@@ -35,7 +35,13 @@ function Stat({ to, label, value, children }: { to: string; label: string; value
   );
 }
 
-const change = (now: number, before: number) => (now === before ? "same as the 7 days before" : `${now > before ? "+" : "−"}${Math.abs(now - before)} on the 7 days before`);
+/** Against the 7 days before, as a percentage. With nothing before, a percentage means nothing, so it says so instead of showing the raw difference. */
+const change = (now: number, before: number) => {
+  if (now === before) return "same as the 7 days before";
+  if (before === 0) return "nothing in the 7 days before";
+  const pct = Math.round((Math.abs(now - before) / before) * 100);
+  return pct === 0 ? "same as the 7 days before" : `${now > before ? "up" : "down"} ${pct}% on the 7 days before`;
+};
 
 function Adoption({ o }: { o: ControlOverview }) {
   const { organisations: org, adoption, people } = o;

@@ -4,7 +4,7 @@ import { ChangeRoleDialog } from "@/components/ChangeRoleDialog";
 import { ArrowLeft, CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { can } from "@/lib/permissions";
-import { useUserAccess, useUserAction, useInviteAction, type AccessFinding, type UserActionName } from "@/hooks/useControlApi";
+import { useUserAccess, useUserUsage, useUserAction, useInviteAction, type AccessFinding, type UserActionName } from "@/hooks/useControlApi";
 import { ApiError } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { QueryError } from "@/components/QueryError";
 import { ConfirmWithReason } from "@/components/ConfirmWithReason";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { useToast } from "@/hooks/use-toast";
+import { dayLabel, duration, lagos } from "@/lib/format";
 
 type Pending = { kind: "user"; action: UserActionName } | { kind: "invite"; action: "resend" | "revoke" };
 
@@ -32,6 +33,7 @@ export default function UserAccess() {
   const { id } = useParams();
   const { user: staff } = useAuth();
   const { data, error, refetch } = useUserAccess(id);
+  const usage = useUserUsage(id, 14);
   const userAction = useUserAction();
   const inviteAction = useInviteAction();
   const { toast } = useToast();
@@ -135,6 +137,29 @@ export default function UserAccess() {
               );
             })}
           </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm">Time in the app</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm">
+          {usage.isLoading ? (
+            <p className="text-muted-foreground">Loading…</p>
+          ) : (usage.data?.days?.length ?? 0) === 0 ? (
+            <p className="text-muted-foreground">Nothing recorded in the last 14 days. Time is counted while the app is open and in use.</p>
+          ) : (
+            <ul className="divide-y">
+              {(usage.data?.days ?? []).map((d) => (
+                <li key={d.day} className="flex items-center justify-between gap-3 py-2">
+                  <span>{dayLabel(d.day)}</span>
+                  <span className="text-muted-foreground text-xs">{lagos(d.firstSeenAt)} to {new Date(d.lastSeenAt).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", timeStyle: "short" })}</span>
+                  <span className="font-medium tabular-nums">{duration(d.seconds)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
 

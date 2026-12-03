@@ -113,10 +113,10 @@ describe("adoption and usage", () => {
     show();
     const placed = (await screen.findByText("Orders placed")).closest("a")!;
     expect(placed).toHaveTextContent("5");
-    expect(placed).toHaveTextContent("+2 on the 7 days before");
+    expect(placed).toHaveTextContent("up 67% on the 7 days before");
     const completed = screen.getByText("Orders completed").closest("a")!;
     expect(completed).toHaveTextContent("4");
-    expect(completed).toHaveTextContent("−2 on the 7 days before");
+    expect(completed).toHaveTextContent("down 33% on the 7 days before");
     const delivered = screen.getByText("Deliveries completed").closest("a")!;
     expect(delivered).toHaveTextContent("3");
     expect(delivered).toHaveTextContent("same as the 7 days before");

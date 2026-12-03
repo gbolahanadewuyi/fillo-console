@@ -54,7 +54,10 @@ export interface ControlUser {
   stationName?: string | null;
   roleName: string;
   status: "active" | "suspended";
+  /** When they last signed in with their password; null when never. */
   lastLoginAt?: string | null;
+  /** Seconds spent in the app today (Lagos day), from the app's heartbeat. */
+  secondsToday?: number;
   createdAt: string;
 }
 
@@ -403,6 +406,22 @@ export function useUserAccess(id: string | undefined) {
   return useQuery({
     queryKey: ["control", "user-access", id],
     queryFn: () => apiRequest<UserAccess>("GET", `/control/users/${id}/access`),
+    enabled: !!id,
+  });
+}
+
+export interface UserUsageDay {
+  day: string;
+  seconds: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+/** One person's time in the app, day by day (newest first; days with no use are absent). */
+export function useUserUsage(id: string | undefined, days = 14) {
+  return useQuery({
+    queryKey: ["control", "user-usage", id, days],
+    queryFn: () => apiRequest<{ days: UserUsageDay[] }>("GET", `/control/users/${id}/usage?days=${days}`),
     enabled: !!id,
   });
 }

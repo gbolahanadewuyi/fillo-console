@@ -38,12 +38,29 @@ function show() {
   );
 }
 const mockAccess = (o?: Over) =>
-  apiRequest.mockImplementation((method: string) => (method === "GET" ? Promise.resolve(access(o)) : Promise.resolve({ ok: true })));
+  apiRequest.mockImplementation((method: string, path?: string) =>
+    method === "GET" ? Promise.resolve(String(path).includes("/usage") ? { days: [] } : access(o)) : Promise.resolve({ ok: true }),
+  );
 
 beforeEach(() => {
   toast.mockReset();
   apiRequest.mockReset();
   role = "platform_support";
+});
+
+describe("UserAccess time in the app", () => {
+  it("lists the days with the time spent, and says so when nothing is recorded", async () => {
+    apiRequest.mockImplementation((method: string, path?: string) =>
+      Promise.resolve(String(path).includes("/usage") ? { days: [{ day: "2026-11-20", seconds: 5400, firstSeenAt: "2026-11-20T07:00:00Z", lastSeenAt: "2026-11-20T09:00:00Z" }] } : access()),
+    );
+    show();
+    expect(await screen.findByText("Time in the app")).toBeInTheDocument();
+    expect(await screen.findByText("1h 30m")).toBeInTheDocument();
+    apiRequest.mockReset();
+    mockAccess();
+    show();
+    expect(await screen.findByText(/Nothing recorded in the last 14 days/)).toBeInTheDocument();
+  });
 });
 
 describe("UserAccess", () => {
