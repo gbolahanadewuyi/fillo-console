@@ -26,7 +26,8 @@ export type Action =
   | "billing.manage"
   | "whatsapp.manage"
   | "integration.manage"
-  | "invite.delete";
+  | "invite.delete"
+  | "whatsnew.write";
 
 const ADMIN: PlatformRole[] = ["platform_owner", "platform_admin"];
 
@@ -56,6 +57,8 @@ const ACTION_ROLES: Record<Action, readonly PlatformRole[]> = {
   /** Connect, change, switch off or re-link a company's Moniepoint or Opay feed: it decides whose payments the company trusts. */
   "integration.manage": ADMIN,
   "invite.delete": ADMIN,
+  /** Write, publish and take back the "What's new" notes every company's staff see. */
+  "whatsnew.write": ADMIN,
   /** Assign a WhatsApp number to a company and move its setup along. */
   "whatsapp.manage": SUPPORT,
   /** Assign a plan, extend a trial, edit a plan: finance handles billing; support does not. */
@@ -78,6 +81,7 @@ export type PageKey =
   | "platform"
   | "integrations"
   | "feature-flags"
+  | "whats-new"
   | "plans"
   | "settings"
   | "activity"
@@ -97,6 +101,7 @@ export const PAGE_PATHS: Record<PageKey, string> = {
   platform: "/platform",
   integrations: "/integrations",
   "feature-flags": "/feature-flags",
+  "whats-new": "/whats-new",
   plans: "/plans",
   settings: "/settings",
   activity: "/activity",
@@ -124,6 +129,7 @@ const PAGE_ROLES: Record<PageKey, readonly PlatformRole[]> = {
   cases: EVERYONE,
   support: EVERYONE,
   "feature-flags": ["platform_owner", "platform_admin", "platform_support"],
+  "whats-new": EVERYONE,
   plans: ["platform_owner", "platform_admin", "platform_finance"],
   settings: ADMIN,
 };
