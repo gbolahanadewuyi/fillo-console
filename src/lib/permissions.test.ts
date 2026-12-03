@@ -26,6 +26,9 @@ describe("can (mirrors the API role matrix)", () => {
   it("finance and admins handle billing; support never does", () => {
     expect(roles.filter((r) => can(r, "billing.manage"))).toEqual(["platform_owner", "platform_admin", "platform_finance"]);
   });
+  it("only admin and owner may connect, re-link or switch off a company's payment providers", () => {
+    expect(roles.filter((r) => can(r, "integration.manage"))).toEqual(["platform_owner", "platform_admin"]);
+  });
   it("only the owner may change feature flags", () => {
     expect(roles.filter((r) => can(r, "flag.update"))).toEqual(["platform_owner"]);
   });

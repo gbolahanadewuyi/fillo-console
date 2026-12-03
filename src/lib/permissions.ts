@@ -24,7 +24,8 @@ export type Action =
   | "company.support"
   | "case.write"
   | "billing.manage"
-  | "whatsapp.manage";
+  | "whatsapp.manage"
+  | "integration.manage";
 
 const ADMIN: PlatformRole[] = ["platform_owner", "platform_admin"];
 
@@ -51,6 +52,8 @@ const ACTION_ROLES: Record<Action, readonly PlatformRole[]> = {
   /** Open a company's own app as one of its roles. */
   "company.support": ADMIN,
   "case.write": SUPPORT,
+  /** Connect, change, switch off or re-link a company's Moniepoint or Opay feed: it decides whose payments the company trusts. */
+  "integration.manage": ADMIN,
   /** Assign a WhatsApp number to a company and move its setup along. */
   "whatsapp.manage": SUPPORT,
   /** Assign a plan, extend a trial, edit a plan: finance handles billing; support does not. */

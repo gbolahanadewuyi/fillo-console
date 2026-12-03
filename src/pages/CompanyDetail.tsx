@@ -16,6 +16,7 @@ import { FieldError } from "@/components/FieldError";
 import { useUpdateCompanyBranding, useSuspendCompany, useSetCompanyTest, useCompanyRoles, type CompanyRole } from "@/hooks/useControlApi";
 import { ConfirmWithReason } from "@/components/ConfirmWithReason";
 import { IntegrationsTable } from "@/components/IntegrationsTable";
+import { PaymentProvidersPanel } from "@/components/PaymentProvidersPanel";
 import { BillingPanel } from "@/components/BillingPanel";
 import { CasesPanel } from "@/components/CasesPanel";
 import { InvitesPanel } from "@/components/InvitesPanel";
@@ -513,7 +514,18 @@ export default function CompanyDetail() {
 
         <TabsContent value="integrations">
           <Card>
-            <CardContent className="pt-6">
+            <CardHeader>
+              <CardTitle>Payment providers</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PaymentProvidersPanel companyId={id!} />
+            </CardContent>
+          </Card>
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle>Connection health</CardTitle>
+            </CardHeader>
+            <CardContent>
               <IntegrationsTable companyId={id} />
             </CardContent>
           </Card>

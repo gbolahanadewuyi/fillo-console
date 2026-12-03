@@ -1036,3 +1036,59 @@ export function useCorrectOpeningStock() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
   });
 }
+
+
+/** A company's Moniepoint or Opay connection as the company sees it: secrets masked, the webhook link in full. */
+export interface PosProviderConnection {
+  id: string;
+  provider: "MONIEPOINT" | "OPAY";
+  webhookUrl: string;
+  merchantAccountId: string;
+  secretSet: boolean;
+  webhookSecretMasked: string | null;
+  apiKeyMasked: string | null;
+  label: string | null;
+  isActive: boolean;
+  lastWebhookAt: string | null;
+  lastAttempt: { ok: boolean; detail: string | null; at: string } | null;
+  updatedAt: string;
+}
+
+export type PosProviderKey = "moniepoint" | "opay";
+
+export function useCompanyPosProviders(companyId: string) {
+  return useQuery({
+    queryKey: ["control", "pos-providers", companyId],
+    queryFn: async () => extractArray<PosProviderConnection>(await apiRequest<{ data: PosProviderConnection[] } | PosProviderConnection[]>("GET", `/control/companies/${companyId}/pos-providers`), "payment providers"),
+    enabled: !!companyId,
+  });
+}
+
+/** Connect a provider, or change its secret, label or account. Leaving the secret out keeps the one saved. */
+export function useSavePosProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ companyId, provider, ...body }: { companyId: string; provider: PosProviderKey; webhookSecret?: string; label?: string; merchantAccountId?: string; reason: string }) =>
+      apiRequest<PosProviderConnection>("PUT", `/control/companies/${companyId}/pos-providers/${provider}`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
+  });
+}
+
+/** A new webhook link: the one already pasted into the provider's dashboard stops working. */
+export function useRegeneratePosProviderLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ companyId, provider, reason }: { companyId: string; provider: PosProviderKey; reason: string }) =>
+      apiRequest<PosProviderConnection>("POST", `/control/companies/${companyId}/pos-providers/${provider}/regenerate-token`, { reason }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
+  });
+}
+
+export function useTogglePosProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ companyId, provider, isActive, reason }: { companyId: string; provider: PosProviderKey; isActive: boolean; reason: string }) =>
+      apiRequest<PosProviderConnection>("PATCH", `/control/companies/${companyId}/pos-providers/${provider}/toggle`, { isActive, reason }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
+  });
+}
