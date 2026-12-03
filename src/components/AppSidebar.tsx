@@ -1,3 +1,4 @@
+import { useControlWhatsNew } from "@/hooks/useControlApi";
 import { Logo } from "@/components/Logo";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
@@ -61,6 +62,7 @@ export function AppSidebar({ platformRole }: { platformRole?: PlatformRole }) {
                         >
                           <item.icon className="h-4 w-4 shrink-0" />
                           {!collapsed && <span className="flex-1 text-sm">{item.title}</span>}
+                          {!collapsed && item.page === "whats-new" && <DraftCount />}
                         </NavLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -76,5 +78,17 @@ export function AppSidebar({ platformRole }: { platformRole?: PlatformRole }) {
         {!collapsed && <div className="text-[10px] text-sidebar-foreground/30 text-center leading-tight">Fillo Console</div>}
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+/** Notes written but not yet published: a reminder that someone has to review them and press Publish after a release. */
+export function DraftCount() {
+  const { data } = useControlWhatsNew();
+  const drafts = data?.filter((n) => !n.publishedAt).length ?? 0;
+  if (drafts === 0) return null;
+  return (
+    <span aria-label={`${drafts} ${drafts === 1 ? "note" : "notes"} waiting to be published`} className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground">
+      {drafts}
+    </span>
   );
 }
