@@ -26,6 +26,7 @@ const Platform = lazy(() => import("@/pages/Platform"));
 const WhatsApp = lazy(() => import("@/pages/WhatsApp"));
 const Integrations = lazy(() => import("@/pages/Integrations"));
 const FeatureFlags = lazy(() => import("@/pages/FeatureFlags"));
+const WhatsNew = lazy(() => import("@/pages/WhatsNew"));
 const Plans = lazy(() => import("@/pages/Plans"));
 const Activity = lazy(() => import("@/pages/Activity"));
 const AuditLogs = lazy(() => import("@/pages/AuditLogs"));
@@ -80,6 +81,7 @@ export default function App() {
                     <Route path="/platform" element={<Platform />} />
                     <Route path="/integrations" element={<Integrations />} />
                     <Route path="/feature-flags" element={<FeatureFlags />} />
+                    <Route path="/whats-new" element={<WhatsNew />} />
                     <Route path="/plans" element={<Plans />} />
                     <Route path="/settings" element={<Settings />} />
                     <Route path="/activity" element={<Activity />} />

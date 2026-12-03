@@ -1120,3 +1120,46 @@ export function useTogglePosProvider() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
   });
 }
+
+/** A note shown to company staff in the app's "What's new". `publishedAt: null` is a draft. */
+export interface WhatsNewNote {
+  id: string;
+  title: string;
+  body: string;
+  imageUrl: string | null;
+  linkUrl: string | null;
+  linkLabel: string | null;
+  permissionKeys: string[];
+  publishedAt: string | null;
+  createdAt: string;
+}
+
+export interface WhatsNewInput {
+  title?: string;
+  body?: string;
+  imageUrl?: string | null;
+  linkUrl?: string | null;
+  linkLabel?: string | null;
+  permissionKeys?: string[];
+  publish?: boolean;
+}
+
+export function useControlWhatsNew() {
+  return useQuery({ queryKey: ["control", "whats-new"], queryFn: async () => (await apiRequest<{ items: WhatsNewNote[] }>("GET", "/control/whats-new")).items });
+}
+
+export function useSaveWhatsNew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: WhatsNewInput }) => (id ? apiRequest("PATCH", `/control/whats-new/${id}`, input) : apiRequest("POST", "/control/whats-new", input)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control", "whats-new"] }),
+  });
+}
+
+export function useDeleteWhatsNew() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/control/whats-new/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control", "whats-new"] }),
+  });
+}
