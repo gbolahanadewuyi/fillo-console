@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { can } from "@/lib/permissions";
-import { useControlInvites, useInviteAction, type ControlInvite } from "@/hooks/useControlApi";
+import { useControlInvites, useDeleteInvite, useInviteAction, type ControlInvite } from "@/hooks/useControlApi";
 import { apiValue, useTableState } from "@/hooks/useTableState";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -23,11 +23,14 @@ export function InvitesPanel({ companyId }: { companyId?: string } = {}) {
   const { user } = useAuth();
   const t = useTableState({ prefix: "inv_", syncUrl: !companyId });
   const [revoking, setRevoking] = useState<ControlInvite | null>(null);
+  const [deleting, setDeleting] = useState<ControlInvite | null>(null);
   const [editing, setEditing] = useState<ControlInvite | null>(null);
   const { data, isLoading, error, refetch } = useControlInvites({ page: t.page, pageSize, companyId, search: t.filter("search"), status: apiValue(t.filter("status")).toUpperCase(), sort: t.sort });
   const act = useInviteAction();
+  const remove = useDeleteInvite();
   const { toast } = useToast();
   const assist = can(user?.platformRole, "user.assist");
+  const canDelete = can(user?.platformRole, "invite.delete");
 
   /** Resending is routine and just happens. Revoking asks "are you sure": a revoked owner invitation cannot be sent again. */
   async function resend(invite: ControlInvite) {
@@ -52,7 +55,17 @@ export function InvitesPanel({ companyId }: { companyId?: string } = {}) {
       header: "",
       className: "w-[1%]",
       cell: (i) =>
-        assist && (i.status === "pending" || i.status === "expired") ? (
+        canDelete && i.status !== "pending" ? (
+          <div className="flex gap-2 justify-end">
+            {assist && i.status === "expired" && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setEditing(i)}>Edit</Button>
+                <Button size="sm" variant="outline" onClick={() => void resend(i)} disabled={act.isPending}>Resend</Button>
+              </>
+            )}
+            <Button size="sm" variant="outline" onClick={() => setDeleting(i)}>Delete</Button>
+          </div>
+        ) : assist && (i.status === "pending" || i.status === "expired") ? (
           <div className="flex gap-2 justify-end">
             <Button size="sm" variant="outline" onClick={() => setEditing(i)}>Edit</Button>
             <Button size="sm" variant="outline" onClick={() => void resend(i)} disabled={act.isPending}>Resend</Button>
@@ -102,6 +115,24 @@ export function InvitesPanel({ companyId }: { companyId?: string } = {}) {
           onConfirm={async () => {
             await act.mutateAsync({ id: revoking.id, action: "revoke" });
             toast({ title: "Invitation revoked" });
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmAction
+          open
+          onOpenChange={(open) => !open && setDeleting(null)}
+          title={`Delete invitation for ${deleting.email}`}
+          description={
+            deleting.status === "accepted"
+              ? "This only removes the record from the list. The person keeps their access; it is not removed."
+              : "The record is removed from the list. It is kept in the audit log."
+          }
+          confirmLabel="Delete"
+          destructive
+          onConfirm={async () => {
+            await remove.mutateAsync({ id: deleting.id });
+            toast({ title: "Invitation deleted" });
           }}
         />
       )}

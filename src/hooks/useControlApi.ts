@@ -434,6 +434,15 @@ export function useInviteAction() {
   });
 }
 
+/** Removes a finished invitation (accepted, expired or revoked) from the list. A pending one is revoked first. */
+export function useDeleteInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) => apiRequest<{ ok: true }>("DELETE", `/control/invites/${id}`, { reason }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["control"] }),
+  });
+}
+
 export interface ControlOrderRow {
   id: string;
   orderNumber: number;
