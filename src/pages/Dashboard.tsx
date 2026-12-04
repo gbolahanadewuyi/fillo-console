@@ -100,7 +100,7 @@ function Usage({ usage }: { usage: ControlOverview["usage"] }) {
         <Stat to="/orders" label="Deliveries completed" value={usage.deliveriesCompleted7d}>
           Last 7 days, {change(usage.deliveriesCompleted7d, usage.deliveriesCompletedPrev7d)}
         </Stat>
-        <Stat to="/payments" label="Payments recorded" value={naira(usage.payments7d)}>
+        <Stat to="/payments" label="Payments recorded" value={naira(Math.round(Number(usage.payments7d)))}>
           Last 7 days, {change(usage.payments7d, usage.paymentsPrev7d)}
         </Stat>
       </div>
