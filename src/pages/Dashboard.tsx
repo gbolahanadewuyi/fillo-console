@@ -35,34 +35,29 @@ function Stat({ to, label, value, children }: { to: string; label: string; value
   );
 }
 
-/** The weekday it is in Lagos, for "this time last Thursday". */
-const lagosWeekday = (now: Date) => now.toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "long" });
-
-/** Against the same time on the same weekday last week. With nothing then, a percentage means nothing, so it says so. */
-const againstLastWeek = (now: number, before: number, weekday: string) => {
-  const when = `this time last ${weekday}`;
-  if (now === before) return `same as ${when}`;
-  if (before === 0) return `nothing by ${when}`;
-  const pct = Math.round((Math.abs(now - before) / before) * 100);
-  return pct === 0 ? `same as ${when}` : `${now > before ? "up" : "down"} ${pct}% on ${when}`;
+/** "by 2:15 pm last Thursday": the same moment a week ago, in Lagos, so last week's figure needs no explaining. */
+const sameTimeLastWeek = (now: Date) => {
+  const time = now.toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+  const weekday = now.toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "long" });
+  return `by ${time} last ${weekday}`;
 };
 
 function Today({ today }: { today: NonNullable<ControlOverview["today"]> }) {
-  const weekday = lagosWeekday(new Date());
+  const when = sameTimeLastWeek(new Date());
   const last = today.sameTimeLastWeek;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Stat to="/payments" label="Money recorded" value={naira(Math.round(Number(today.money)))}>
-        {againstLastWeek(Number(today.money), Number(last.money), weekday)}
+        {naira(Math.round(Number(last.money)))} {when}
       </Stat>
       <Stat to="/orders" label="Orders placed" value={today.orders}>
-        {againstLastWeek(today.orders, last.orders, weekday)}
+        {last.orders} {when}
       </Stat>
       <Stat to="/companies" label="Companies ordering" value={`${today.activeCompanies} of ${today.customers}`}>
-        {againstLastWeek(today.activeCompanies, last.activeCompanies, weekday)}
+        {last.activeCompanies} {when}
       </Stat>
       <Stat to="/users" label="People in the app" value={today.people}>
-        {againstLastWeek(today.people, last.people, weekday)}
+        {last.people} {when}
       </Stat>
     </div>
   );

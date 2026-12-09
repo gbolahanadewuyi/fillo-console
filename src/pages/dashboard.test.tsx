@@ -108,17 +108,24 @@ describe("adoption and usage", () => {
     expect(card).toHaveTextContent("9 signed in this week · 2 added");
   });
 
-  it("today so far is set against the same time on the same weekday last week, never the whole of yesterday", async () => {
-    api();
-    show();
-    const money = (await screen.findByText("Money recorded")).closest("a")!;
-    expect(money).toHaveTextContent("₦45,000");
-    expect(money).toHaveTextContent(/up 50% on this time last \w+day/);
-    expect(screen.getByText("Orders placed").closest("a")).toHaveTextContent(/same as this time last \w+day/);
-    expect(screen.getByText("Companies ordering").closest("a")).toHaveTextContent("2 of 3");
-    expect(screen.getByText("Companies ordering").closest("a")).toHaveTextContent(/nothing by this time last/);
-    expect(screen.getByText("People in the app").closest("a")).toHaveTextContent(/down 25% on this time last/);
-    expect(screen.getByText("Trials ending").closest("a")).toHaveAttribute("href", "/companies?status=trial");
+  it("today so far shows last week's figure at the same time on the same weekday, never the whole of yesterday", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T13:15:00Z")); // Thursday, 2:15 pm in Lagos
+    try {
+      api();
+      show();
+      const money = (await screen.findByText("Money recorded")).closest("a")!;
+      expect(money).toHaveTextContent("₦45,000");
+      expect(money).toHaveTextContent("₦30,000 by 2:15 pm last Thursday");
+      expect(screen.getByText("Orders placed").closest("a")).toHaveTextContent("5 by 2:15 pm last Thursday");
+      expect(screen.getByText("Companies ordering").closest("a")).toHaveTextContent("2 of 3");
+      expect(screen.getByText("Companies ordering").closest("a")).toHaveTextContent("0 by 2:15 pm last Thursday");
+      expect(screen.getByText("People in the app").closest("a")).toHaveTextContent("8 by 2:15 pm last Thursday");
+      expect(screen.queryByText(/same as|this time last/)).toBeNull();
+      expect(screen.getByText("Trials ending").closest("a")).toHaveAttribute("href", "/companies?status=trial");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("monthly recurring revenue shows only when the API sends it (staff who see billing)", async () => {
