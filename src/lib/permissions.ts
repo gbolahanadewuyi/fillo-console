@@ -71,6 +71,7 @@ export function can(role: PlatformRole | undefined, action: Action): boolean {
 
 export type PageKey =
   | "dashboard"
+  | "reports"
   | "companies"
   | "stations"
   | "users"
@@ -91,6 +92,7 @@ export type PageKey =
 
 export const PAGE_PATHS: Record<PageKey, string> = {
   dashboard: "/",
+  reports: "/reports",
   companies: "/companies",
   stations: "/stations",
   users: "/users",
@@ -115,6 +117,7 @@ const EVERYONE: readonly PlatformRole[] = ["platform_owner", "platform_admin", "
 /** Finance sees plans and billing, not platform internals; support sees what it needs to investigate. */
 const PAGE_ROLES: Record<PageKey, readonly PlatformRole[]> = {
   dashboard: EVERYONE,
+  reports: EVERYONE,
   companies: EVERYONE,
   stations: EVERYONE,
   users: EVERYONE,

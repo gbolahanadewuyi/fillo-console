@@ -197,6 +197,13 @@ export function useControlStats() {
   });
 }
 
+export interface TodaySoFar {
+  money: string;
+  orders: number;
+  activeCompanies: number;
+  people: number;
+}
+
 /** The dashboard's numbers (see getControlOverview in the API for each definition). */
 export interface ControlOverview {
   /** Each organisation counted once (suspended, cancelled, past due, trial, active, in that order), so the parts add up to the total. */
@@ -204,6 +211,11 @@ export interface ControlOverview {
   adoption: { active7d: number; newThisWeek: number; newLastWeek: number; atRisk: number };
   /** Active users of customers, and those whose account signed in during the last 7 days (Fillo's own staff are not counted). */
   people: { active: number; signedIn7d: number; addedThisWeek: number };
+  /** Today so far (Lagos midnight to now) and the same stretch of the same weekday last week. */
+  today?: TodaySoFar & { customers: number; sameTimeLastWeek: TodaySoFar };
+  trialsEnding7d?: number;
+  /** Fillo's monthly recurring revenue from plan prices; only sent to staff who see billing. */
+  mrr?: { amount: string; paying: number; noPlan: number };
   usage: {
     /** The last 14 Lagos days, oldest first. Payments are what companies recorded, before refunds. */
     days: { date: string; orders: number; payments: number }[];
@@ -1161,5 +1173,78 @@ export function useDeleteWhatsNew() {
   return useMutation({
     mutationFn: (id: string) => apiRequest("DELETE", `/control/whats-new/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["control", "whats-new"] }),
+  });
+}
+
+/** A Reports tab over Lagos days "YYYY-MM-DD" (see control-report-service in the API for each definition). */
+export type ReportTab = "usage" | "companies" | "engagement" | "revenue";
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+export interface UsageRow {
+  placed: number;
+  completed: number;
+  cancelled: number;
+  open: number;
+  whatsapp: number;
+  money: string;
+  refunds: string;
+  deliveries: number;
+  averageOrder: string;
+}
+export interface UsageReport {
+  range: ReportRange;
+  days: (UsageRow & { date: string })[];
+  total: UsageRow;
+  before: UsageRow;
+}
+export interface CompaniesReport {
+  range: ReportRange;
+  rows: {
+    id: string;
+    name: string;
+    plan: string | null;
+    status: string;
+    trialEndsAt: string | null;
+    orders: number;
+    money: string;
+    averageOrder: string;
+    people: number;
+    activePeople: number;
+    lastOrderAt: string | null;
+    lastSignInAt: string | null;
+    features: ("whatsapp" | "deliveries" | "pos" | "cash" | "accounting")[];
+  }[];
+}
+export interface EngagementReport {
+  range: ReportRange;
+  dataSince: string | null;
+  days: { date: string; people: number; minutesPerPerson: number; companies: number }[];
+  people: number;
+  minutesPerPersonDay: number;
+  /** Null for a range shorter than a week, where a drop means nothing. */
+  quietCompanies: { id: string; name: string; before: number; now: number }[] | null;
+  quietPeople: { id: string; name: string; companyId: string; company: string; lastSignInAt: string | null }[];
+}
+export interface RevenueReport {
+  range: ReportRange;
+  mrr: { amount: string; paying: number; noPlan: number };
+  paying: number;
+  trialing: number;
+  pastDue: number;
+  cancelled: number;
+  suspended: number;
+  newCompanies: number;
+  trialsEnding: { id: string; name: string; trialEndsAt: string }[];
+  plans: { id: string; name: string; price: string; billingCycle: string; paying: number; monthly: string }[];
+}
+type ReportOf = { usage: UsageReport; companies: CompaniesReport; engagement: EngagementReport; revenue: RevenueReport };
+
+export function useControlReport<T extends ReportTab>(tab: T, range: ReportRange, includeTest: boolean, enabled = true) {
+  return useQuery({
+    queryKey: ["control", "report", tab, range.from, range.to, includeTest],
+    queryFn: () => apiRequest<ReportOf[T]>("GET", `/control/reports/${tab}?dateFrom=${range.from}&dateTo=${range.to}&includeTest=${includeTest}`),
+    enabled,
   });
 }

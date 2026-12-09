@@ -11,6 +11,7 @@ const Login = lazy(() => import("@/pages/Login"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const Reports = lazy(() => import("@/pages/Reports"));
 const Companies = lazy(() => import("@/pages/Companies"));
 const CompanyDetail = lazy(() => import("@/pages/CompanyDetail"));
 const Stations = lazy(() => import("@/pages/Stations"));
@@ -66,6 +67,7 @@ export default function App() {
                 <Route element={<ProtectedRoute />}>
                   <Route element={<AdminLayout />}>
                     <Route path="/" element={<Dashboard />} />
+                    <Route path="/reports" element={<Reports />} />
                     <Route path="/companies" element={<Companies />} />
                     <Route path="/companies/:id" element={<CompanyDetail />} />
                     <Route path="/stations" element={<Stations />} />

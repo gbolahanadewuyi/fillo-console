@@ -35,15 +35,40 @@ function Stat({ to, label, value, children }: { to: string; label: string; value
   );
 }
 
-/** Against the 7 days before, as a percentage. With nothing before, a percentage means nothing, so it says so instead of showing the raw difference. */
-const change = (now: number, before: number) => {
-  if (now === before) return "same as the 7 days before";
-  if (before === 0) return "nothing in the 7 days before";
+/** The weekday it is in Lagos, for "this time last Thursday". */
+const lagosWeekday = (now: Date) => now.toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "long" });
+
+/** Against the same time on the same weekday last week. With nothing then, a percentage means nothing, so it says so. */
+const againstLastWeek = (now: number, before: number, weekday: string) => {
+  const when = `this time last ${weekday}`;
+  if (now === before) return `same as ${when}`;
+  if (before === 0) return `nothing by ${when}`;
   const pct = Math.round((Math.abs(now - before) / before) * 100);
-  return pct === 0 ? "same as the 7 days before" : `${now > before ? "up" : "down"} ${pct}% on the 7 days before`;
+  return pct === 0 ? `same as ${when}` : `${now > before ? "up" : "down"} ${pct}% on ${when}`;
 };
 
-function Adoption({ o }: { o: ControlOverview }) {
+function Today({ today }: { today: NonNullable<ControlOverview["today"]> }) {
+  const weekday = lagosWeekday(new Date());
+  const last = today.sameTimeLastWeek;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat to="/payments" label="Money recorded" value={naira(Math.round(Number(today.money)))}>
+        {againstLastWeek(Number(today.money), Number(last.money), weekday)}
+      </Stat>
+      <Stat to="/orders" label="Orders placed" value={today.orders}>
+        {againstLastWeek(today.orders, last.orders, weekday)}
+      </Stat>
+      <Stat to="/companies" label="Companies ordering" value={`${today.activeCompanies} of ${today.customers}`}>
+        {againstLastWeek(today.activeCompanies, last.activeCompanies, weekday)}
+      </Stat>
+      <Stat to="/users" label="People in the app" value={today.people}>
+        {againstLastWeek(today.people, last.people, weekday)}
+      </Stat>
+    </div>
+  );
+}
+
+function Customers({ o }: { o: ControlOverview }) {
   const { organisations: org, adoption, people } = o;
   const part = (n: number, label: string, status: string) => (
     <Link key={status} to={`/companies?status=${status}`} className="hover:underline">
@@ -72,42 +97,35 @@ function Adoption({ o }: { o: ControlOverview }) {
           </div>
         </CardContent>
       </Card>
-      <Stat to="/orders" label="Active organisations" value={`${adoption.active7d} of ${org.total - org.cancelled}`}>
-        Placed an order in the last 7 days
-      </Stat>
       <Stat to="/users" label="People" value={people.active}>
         {people.signedIn7d} signed in this week · {people.addedThisWeek} added
       </Stat>
+      {o.trialsEnding7d !== undefined && (
+        <Stat to="/companies?status=trial" label="Trials ending" value={o.trialsEnding7d}>
+          In the next 7 days
+        </Stat>
+      )}
       <Stat to="/companies" label="At risk" value={adoption.atRisk}>
         No order in 14 days
       </Stat>
+      {o.mrr && (
+        <Stat to="/plans" label="Monthly recurring revenue" value={naira(Math.round(Number(o.mrr.amount)))}>
+          {o.mrr.paying} paying{o.mrr.noPlan > 0 ? ` · ${o.mrr.noPlan} active with no plan` : ""}
+        </Stat>
+      )}
     </div>
   );
 }
 
-function Usage({ usage }: { usage: ControlOverview["usage"] }) {
+function LastTwoWeeks({ usage }: { usage: ControlOverview["usage"] }) {
   const [metric, setMetric] = useState<"orders" | "payments">("orders");
   const empty = usage.days.every((d) => d.orders === 0 && d.payments === 0);
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat to="/orders" label="Orders placed" value={usage.orders7d}>
-          Last 7 days, {change(usage.orders7d, usage.ordersPrev7d)}
-        </Stat>
-        <Stat to="/orders" label="Orders completed" value={usage.ordersCompleted7d}>
-          Last 7 days, {change(usage.ordersCompleted7d, usage.ordersCompletedPrev7d)}
-        </Stat>
-        <Stat to="/orders" label="Deliveries completed" value={usage.deliveriesCompleted7d}>
-          Last 7 days, {change(usage.deliveriesCompleted7d, usage.deliveriesCompletedPrev7d)}
-        </Stat>
-        <Stat to="/payments" label="Payments recorded" value={naira(Math.round(Number(usage.payments7d)))}>
-          Last 7 days, {change(usage.payments7d, usage.paymentsPrev7d)}
-        </Stat>
-      </div>
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="text-sm">Last 14 days</CardTitle>
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="text-sm">Last 14 days</CardTitle>
+          <div className="flex items-center gap-3">
             <div className="flex gap-1" role="group" aria-label="Chart metric">
               <Button size="sm" variant={metric === "orders" ? "default" : "outline"} aria-pressed={metric === "orders"} onClick={() => setMetric("orders")}>
                 Orders
@@ -116,30 +134,34 @@ function Usage({ usage }: { usage: ControlOverview["usage"] }) {
                 Payments
               </Button>
             </div>
+            <Link to="/reports" className="text-sm text-primary hover:underline">
+              Reports →
+            </Link>
           </div>
-        </CardHeader>
-        <CardContent className="h-[220px]">
-          {empty ? (
-            <p className="text-sm text-muted-foreground">No orders or payments in the last 14 days.</p>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={usage.days}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={(v: string) => v.slice(5)} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} tickFormatter={(v: number) => (metric === "payments" ? `₦${(v / 1000).toFixed(0)}k` : String(v))} />
-                <Tooltip formatter={(v: number) => [metric === "payments" ? naira(v) : v, metric === "payments" ? "Payments" : "Orders"]} />
-                <Bar dataKey={metric} fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </CardHeader>
+      <CardContent className="h-[220px]">
+        {empty ? (
+          <p className="text-sm text-muted-foreground">No orders or payments in the last 14 days.</p>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={usage.days}>
+              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={(v: string) => v.slice(5)} />
+              <YAxis tick={{ fontSize: 11 }} allowDecimals={false} tickFormatter={(v: number) => (metric === "payments" ? `₦${(v / 1000).toFixed(0)}k` : String(v))} />
+              <Tooltip formatter={(v: number) => [metric === "payments" ? naira(v) : v, metric === "payments" ? "Payments" : "Orders"]} />
+              <Bar dataKey={metric} fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
 /**
- * How Fillo is doing and what needs a person, for customers only. Fillo's own company and (unless asked) test companies are
+ * What to check every day: what needs a person, today so far against the same time last week, and the state of the customer base.
+ * Anything over a range of days is in Reports. For customers only. Fillo's own company and (unless asked) test companies are
  * left out, so test sales never look like customer activity. How the platform itself is doing (jobs, integrations, stuck events)
  * is the Platform health page, not here; a customer's own failing integration still shows as a line in Requires attention.
  */
@@ -171,12 +193,15 @@ export default function Dashboard() {
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
-          <Section title="Adoption">
-            <Adoption o={overview} />
+          {overview.today && (
+            <Section title="Today so far">
+              <Today today={overview.today} />
+            </Section>
+          )}
+          <Section title="Customers">
+            <Customers o={overview} />
           </Section>
-          <Section title="Usage">
-            <Usage usage={overview.usage} />
-          </Section>
+          <LastTwoWeeks usage={overview.usage} />
         </>
       )}
     </div>

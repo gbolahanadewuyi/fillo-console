@@ -21,6 +21,8 @@ const overview = (over: Record<string, unknown> = {}) => ({
   adoption: { active7d: 2, newThisWeek: 1, newLastWeek: 0, atRisk: 1 },
   people: { active: 14, signedIn7d: 9, addedThisWeek: 2 },
   usage: { days: days(5, 12000), orders7d: 5, ordersPrev7d: 3, payments7d: 12000, paymentsPrev7d: 12000, whatsappOrders7d: 2, ordersCompleted7d: 4, ordersCompletedPrev7d: 6, deliveriesCompleted7d: 3, deliveriesCompletedPrev7d: 3 },
+  today: { money: "45000.00", orders: 5, activeCompanies: 2, people: 6, customers: 3, sameTimeLastWeek: { money: "30000.00", orders: 5, activeCompanies: 0, people: 8 } },
+  trialsEnding7d: 1,
   ...over,
 });
 
@@ -80,7 +82,7 @@ describe("platform health", () => {
   it("is not on the dashboard: it has its own page", async () => {
     api();
     show();
-    await screen.findByText("Adoption");
+    await screen.findByText("Customers");
     expect(screen.queryByRole("heading", { name: "Platform health" })).not.toBeInTheDocument();
     for (const tech of [/Responding/, /Background jobs/, /Stuck notifications/, /API and database/]) expect(screen.queryByText(tech)).not.toBeInTheDocument();
     expect(calls("/control/jobs")).toEqual([]);
@@ -91,9 +93,7 @@ describe("adoption and usage", () => {
   it("separates registered organisations from those actually using Fillo, and each part links to the filtered list", async () => {
     api();
     show();
-    expect(await screen.findByText("2 of 3")).toBeInTheDocument();
-    expect(screen.getByText("Placed an order in the last 7 days")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "1 on trial" })).toHaveAttribute("href", "/companies?status=trial");
+    expect(await screen.findByRole("link", { name: "1 on trial" })).toHaveAttribute("href", "/companies?status=trial");
     expect(screen.getByRole("link", { name: "0 suspended" })).toHaveAttribute("href", "/companies?status=suspended");
     expect(screen.getByRole("link", { name: "4 stations" })).toHaveAttribute("href", "/stations");
     expect(screen.getByRole("link", { name: "1 new this week" })).toHaveAttribute("href", "/companies?sort=createdAt:desc");
@@ -108,33 +108,44 @@ describe("adoption and usage", () => {
     expect(card).toHaveTextContent("9 signed in this week · 2 added");
   });
 
-  it("orders placed, orders completed and deliveries completed are summary cards, each against the 7 days before", async () => {
+  it("today so far is set against the same time on the same weekday last week, never the whole of yesterday", async () => {
     api();
     show();
-    const placed = (await screen.findByText("Orders placed")).closest("a")!;
-    expect(placed).toHaveTextContent("5");
-    expect(placed).toHaveTextContent("up 67% on the 7 days before");
-    const completed = screen.getByText("Orders completed").closest("a")!;
-    expect(completed).toHaveTextContent("4");
-    expect(completed).toHaveTextContent("down 33% on the 7 days before");
-    const delivered = screen.getByText("Deliveries completed").closest("a")!;
-    expect(delivered).toHaveTextContent("3");
-    expect(delivered).toHaveTextContent("same as the 7 days before");
+    const money = (await screen.findByText("Money recorded")).closest("a")!;
+    expect(money).toHaveTextContent("₦45,000");
+    expect(money).toHaveTextContent(/up 50% on this time last \w+day/);
+    expect(screen.getByText("Orders placed").closest("a")).toHaveTextContent(/same as this time last \w+day/);
+    expect(screen.getByText("Companies ordering").closest("a")).toHaveTextContent("2 of 3");
+    expect(screen.getByText("Companies ordering").closest("a")).toHaveTextContent(/nothing by this time last/);
+    expect(screen.getByText("People in the app").closest("a")).toHaveTextContent(/down 25% on this time last/);
+    expect(screen.getByText("Trials ending").closest("a")).toHaveAttribute("href", "/companies?status=trial");
+  });
+
+  it("monthly recurring revenue shows only when the API sends it (staff who see billing)", async () => {
+    api();
+    const first = show();
+    await screen.findByText("Customers");
+    expect(screen.queryByText("Monthly recurring revenue")).toBeNull();
+    first.unmount();
+    api(overview({ mrr: { amount: "250000.00", paying: 2, noPlan: 1 } }));
+    show();
+    const mrr = (await screen.findByText("Monthly recurring revenue")).closest("a")!;
+    expect(mrr).toHaveTextContent("₦250,000");
+    expect(mrr).toHaveTextContent("2 paying · 1 active with no plan");
   });
 
   it("a cancelled organisation is shown, and is not counted as one that could be active", async () => {
     api(overview({ organisations: { total: 4, active: 2, trialing: 1, pastDue: 0, suspended: 0, cancelled: 1, stations: 4, users: 14, testExcluded: 0 } }));
     show();
     expect(await screen.findByRole("link", { name: "1 cancelled" })).toHaveAttribute("href", "/companies?status=canceled");
-    expect(screen.getByText("2 of 3")).toBeInTheDocument(); // 4 organisations, 1 cancelled
   });
 
-  it("usage compares the last 7 days with the 7 before and draws 14 days", async () => {
+  it("draws the last 14 days and leads on to Reports for anything longer", async () => {
     api();
     show();
-    expect(await screen.findByText("Payments recorded")).toBeInTheDocument();
-    expect(screen.getByText("Payments recorded").closest("a")).toHaveTextContent("same as the 7 days before");
-    expect(screen.getByTestId("bars")).toHaveTextContent("14 bars");
+    expect(await screen.findByTestId("bars")).toHaveTextContent("14 bars");
+    expect(screen.getByRole("link", { name: "Reports →" })).toHaveAttribute("href", "/reports");
+    expect(screen.queryByText("Orders completed")).toBeNull(); // ranges live in Reports
   });
 
   it("with nothing in 14 days it says so instead of drawing an empty chart", async () => {
@@ -151,7 +162,7 @@ describe("adoption and usage", () => {
     });
     show();
     expect(await screen.findByText(/couldn't load the overview/i)).toBeInTheDocument();
-    expect(screen.queryByText("Adoption")).not.toBeInTheDocument();
+    expect(screen.queryByText("Customers")).not.toBeInTheDocument();
   });
 });
 
